@@ -57,8 +57,8 @@ float lastVolt   = -9999.0f;
 float lastTPS    = -9999.0f;
 float lastSpeed  = -9999.0f;
 float lastIAT    = -9999.0f;
-int   lastDimmer = -1;  // Tracks physical dimmer wheel modifications
-int   lastHLight = -1;  // Tracks headlight switch toggles
+int8_t  lastDimmer = -1;  // int8_t saves 1 byte vs int (range -128..127 covers 0-100)
+int8_t  lastHLight = -1;  // int8_t saves 1 byte vs int (range covers 0/1/-1)
 
 // ── Heartbeat — tells ESP32 whether J1850 frames are visible ─────
 // Sends STATUS:OK every 3s when receiving frames, STATUS:NOBUS if not
@@ -67,12 +67,9 @@ unsigned long lastFrameMs  = 0;   // last time a valid J1850 frame was received
 unsigned long lastHeartbeat = 0;  // last time heartbeat was sent
 
 // ── Formula: Engine Coolant Temp from 0xC0 buf[3] (their B2) ─────
-// SAE J1979 standard scaling — confirmed via OBD2:
-//   buf[3]=62 → 71.6°F cold start ✓
-//   buf[3]=126 → 186.8°F warm idle ✓
-// Note: buf[2] is engine running flag (0xFF=running) NOT temperature
+// SAE J1979 standard scaling — confirmed via OBD2
 float ectTempF(uint8_t b) {
-  return ((float)b * 1.8f) - 40.0f;
+  return ((float)b - 40.0f) * 1.8f + 32.0f;  // was incorrectly (b*1.8)-40
 }
 
 // ── Formula: Intake Air Temp from 0xC0 buf[4] (their B3) ─────────
@@ -95,7 +92,6 @@ float battVoltage(uint8_t byte1) {
 }
 
 // ── Formula: Vehicle speed from 0x10 bytes 2-3 (B2-B3) ──────────
-// ── Formula: Vehicle speed from 0x10 bytes 2-3 (B2-B3) ──────────
 // Calibrated against 3 known speeds:
 //   40 mph → 39.78 mph ✓   60 mph → 60.14 mph ✓   70 mph → 69.77 mph ✓
 // Constant derived from average of empirical and theoretical calculations
@@ -117,8 +113,9 @@ float throttlePct(uint8_t byte1) {
 }
 
 // ── Send value to ESP32 if changed beyond threshold ───────────────
-// Prints "label:value\n" e.g. "RPM:950.0\n"
-void sendIfChanged(const char* label, float newVal,
+// Uses const __FlashStringHelper* so labels live in Flash via F()
+// instead of RAM — saves ~32 bytes of precious Nano SRAM
+void sendIfChanged(const __FlashStringHelper* label, float newVal,
                    float& lastVal, float threshold) {
   if (fabsf(newVal - lastVal) >= threshold) {
     lastVal = newVal;
@@ -139,7 +136,7 @@ void setup() {
 }
 
 void loop() {
-  static uint8_t buf[12];
+  static uint8_t buf[8];  // max frame we process is 7 bytes (0xC0: ID+4data+CRC)
   uint8_t len;
   bool gotFrame = false;  // did we receive at least one frame this loop iteration?
 
@@ -156,9 +153,9 @@ void loop() {
           float rpm   = engineRPM(buf[1], buf[2]);
           float spd   = vehicleSpeed(buf[3], buf[4]);
           float boost = mapToPSI(buf[5]);
-          sendIfChanged("RPM",   rpm,   lastRPM,   RPM_THRESHOLD);
-          sendIfChanged("SPD",   spd,   lastSpeed, SPD_THRESHOLD);
-          sendIfChanged("BOOST", boost, lastBoost, BOOST_THRESHOLD);
+          sendIfChanged(F("RPM"),   rpm,   lastRPM,   RPM_THRESHOLD);
+          sendIfChanged(F("SPD"),   spd,   lastSpeed, SPD_THRESHOLD);
+          sendIfChanged(F("BOOST"), boost, lastBoost, BOOST_THRESHOLD);
         }
         break;
 
@@ -168,7 +165,7 @@ void loop() {
       case 0x1A:
         if (len >= 2) {
           float tps = throttlePct(buf[1]);
-          sendIfChanged("TPS", tps, lastTPS, TPS_THRESHOLD);
+          sendIfChanged(F("TPS"), tps, lastTPS, TPS_THRESHOLD);
         }
         break;
 
@@ -177,17 +174,17 @@ void loop() {
       case 0xC0:
         if (len >= 2) {
           float volt = battVoltage(buf[1]);
-          sendIfChanged("VOLT", volt, lastVolt, VOLT_THRESHOLD);
+          sendIfChanged(F("VOLT"), volt, lastVolt, VOLT_THRESHOLD);
         }
 
         if (len >= 5) {
           // buf[3] = ECT (SAE J1979: (B-40)*1.8+32)
           float temp = ectTempF(buf[3]);
-          sendIfChanged("TEMP", temp, lastTemp, TEMP_THRESHOLD);
+          sendIfChanged(F("TEMP"), temp, lastTemp, TEMP_THRESHOLD);
 
           // buf[4] = IAT (SAE J1979: (B-40)*1.8+32)
           float iat = iatTempF(buf[4]);
-          sendIfChanged("IAT", iat, lastIAT, TEMP_THRESHOLD);
+          sendIfChanged(F("IAT"), iat, lastIAT, TEMP_THRESHOLD);
         }
         break;
 

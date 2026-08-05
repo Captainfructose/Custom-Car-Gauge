@@ -14,7 +14,7 @@
 #include <Preferences.h>   // NVS — saves dim preset between power cycles
 
 // Centre circle background image (148×148, TRUE_COLOR)
-// Place yellow_gradient.c and yellow_srt4_Logo.c in the same folder as this .ino file
+// Place Blue_radial_Gradient.c and yellow_srt4_Logo.c in the same folder as this .ino file
 LV_IMG_DECLARE(Blue_radial_Gradient);
 LV_IMG_DECLARE(yellow_srt4_Logo);
 
@@ -793,7 +793,7 @@ void createGaugeUI(int sensorIdx) {
   lv_obj_set_style_arc_width(full_arc, ARC_WIDTH, LV_PART_INDICATOR);
   lv_obj_set_style_arc_rounded(full_arc, false, LV_PART_INDICATOR);
 
-  // Yellow radial gradient image — fixed color, clipped to circle
+  // Blue radial gradient image — fixed color, clipped to circle
   lv_obj_t* full_img = lv_img_create(scr);
   lv_img_set_src(full_img, &Blue_radial_Gradient);
   lv_obj_center(full_img);
@@ -1218,7 +1218,7 @@ void runStartupAnimation() {
     createNoSignalScreen();
   } else {
     displayState = DS_GAUGE;
-    createGaugeUI(screens[0]);
+    createGaugeUI(screens[currentScreenIdx]);  // restore last viewed screen
   }
 }
 
