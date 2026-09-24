@@ -982,7 +982,7 @@ void updateFullGauge(int sensorIdx) {
       lv_label_set_text(full_label_unit, "PSI");
     } else {
       // Negative = vacuum — convert PSI to inHg (1 PSI = 2.036 inHg)
-      float inHg = fabsf(dv) * 2.036f;
+      float inHg = dv * 2.036f;
       char valStr[16];
       snprintf(valStr, sizeof(valStr), "%.1f", inHg);
       lv_label_set_text(full_label_value, valStr);
