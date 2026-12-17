@@ -19,7 +19,7 @@ LV_IMG_DECLARE(Blue_radial_Gradient);
 LV_IMG_DECLARE(yellow_srt4_Logo);
 
 // ── Serial2 — receives decoded PCI bus values from Nano ──────────
-// Nano TX (pin 9) → level converter → ESP32 GPIO16 (RX2)
+// Nano TX (D1) → level converter B1 to A1 → ESP32 GPIO25 (RX2)
 #define PCI_SERIAL_RX  25
 #define PCI_SERIAL_TX  17    // unused — Nano only sends, never receives
 #define PCI_BAUD    115200

@@ -9,9 +9,16 @@
  *
  * Wiring:
  * OBD2 Pin 2 → 1kΩ → Base of 2N2222A NPN transistor
+ * Schottky clamp cathode (striped end) → Base, after the 1kΩ resistor
+ * Schottky clamp anode → Nano GND
+ * 100 nF decoupling capacitor across Nano 5V and GND
  * Transistor Collector → 10kΩ → 5V
  * Transistor Collector → Nano Pin 2 (J1850 RX)
- * Transistor Emitter   → GND (OBD2 Pin 4/5)
+ * Transistor Emitter   → Chassis GND (OBD2 Pin 4)
+ * OBD2 Pin 16 (+12V) and Pin 5 (signal GND) → Buck IN+ and IN−
+ * Buck OUT+ (regulated 5.0 V) → Nano 5V and YF08E VCCB
+ * Buck OUT− → Nano GND. Leave Nano VIN disconnected.
+ * Disconnect vehicle power before programming the Nano over USB.
  *
  * Nano Pin 1 (TX) → Level converter → ESP32 GPIO25 (RX2)
  * Nano GND        → ESP32 GND
@@ -130,7 +137,7 @@ void setup() {
   // Disconnect USB when wired to ESP32 as they share the same pins
   Serial.begin(115200);
 
-  vpw.setActiveLevel(LOW); // Transistor inverts: bus HIGH = pin LOW
+  vpw.setActiveLevel(LOW); // Transistor inverts the signal: When the bus is HIGH, the transistor pin is LOW
   vpw.init(J1850_RX_PIN);
   vpw.listenAll();
 }

@@ -2,8 +2,6 @@
 
 A custom digital gauge pod for a Dodge SRT-4 that passively reads the J1850 VPW PCI bus and displays real-time vehicle data on a round 240×240 GC9A01 LCD display powered by an ESP32 and LVGL v8.
 
-> **Note:** Images coming soon!
-
 ---
 
 ## Features
@@ -31,6 +29,9 @@ A custom digital gauge pod for a Dodge SRT-4 that passively reads the J1850 VPW 
 | Transistor | 2N2222A NPN | J1850 bus interface circuit |
 | Resistor | 1kΩ | Transistor base |
 | Resistor | 10kΩ | Transistor collector pull-up |
+| Schottky diode | 1 | Negative voltage clamp at the transistor base |
+| Decoupling capacitor | 100 nF (0.1 µF) | Across Nano 5V and GND |
+| DC-DC buck converter | Regulated 5.0 V output | Powers the Nano through its 5V pin and supplies YF08E VCCB |
 | Button | Momentary tactile | Single button UI |
 | Connector | OBD2 male plug | Vehicle DLC interface |
 
@@ -38,13 +39,38 @@ A custom digital gauge pod for a Dodge SRT-4 that passively reads the J1850 VPW 
 
 ## Wiring
 
-### J1850 Transistor Circuit (Nano side)
+### Revised Nano power wiring
+
+Verify that the buck converter supplies a regulated **5.0 V** before connecting it to the [classic Arduino Nano](https://store.arduino.cc/products/arduino-nano). With power disconnected, move the positive lead from VIN to **5V**. Leave **VIN unconnected**.
+
+| Buck converter terminal | Connection |
+|---|---|
+| IN+ | OBD2 pin 16 (+12 V) |
+| IN− | OBD2 pin 5 (signal ground) |
+| OUT+ | Nano 5V, YF08E VCCB and the 10 kΩ pull-up |
+| OUT− | Nano GND and common ground |
+
+Keep the 100 nF capacitor across Nano 5V and GND. Disconnect vehicle power before programming the Nano over USB.
+
+![PCI bridge with regulated 5 V feeding the Nano 5V pin and VIN unused](PCI_Bridge_Wiring_5V.png)
+
+### J1850 Transistor Circuit
+
+The 2N2222A inverts the bus signal. The Nano reads the collector on D2 with `setActiveLevel(LOW)`.
+
 ```
-OBD2 Pin 2 → 1kΩ → 2N2222A Base
-                    2N2222A Collector → 10kΩ → 5V
-                    2N2222A Collector → Nano Pin 2
-                    2N2222A Emitter  → GND (OBD2 Pin 4/5)
+OBD2 pin 2 ── 1 kΩ ──┬── 2N2222A base
+                     └── Schottky cathode (striped end)
+Nano GND ─────────────── Schottky anode
+
+Nano 5V ──── 10 kΩ ──┬── 2N2222A collector
+                     └── Nano D2
+OBD2 pin 4 ───────────── 2N2222A emitter
+
+Nano 5V ── 100 nF capacitor ── Nano GND
 ```
+
+The Schottky diode clamps negative voltage at the base. Its striped end connects on the transistor side of the 1 kΩ resistor. The installed diode's part number is unconfirmed.
 
 ### Level Converter (Nano → ESP32)
 ```
@@ -100,7 +126,7 @@ Copy `lv_conf_template.h` from the lvgl library folder to `Documents/Arduino/lib
 | `futuristic_gauge.ino` | ESP32 gauge display — upload to ESP32 |
 | `pci_bridge.ino` | Arduino Nano bus reader — upload to Nano |
 | `SRT-4_J1850_PIDs.xlsx` | Complete decoded PCI bus PID reference |
-| `SRT4_Gauge_Pod_Documentation.docx` | Full project documentation |
+| [Word booklet](SRT4_Gauge_Pod_Booklet.docx) · [PDF booklet](SRT4_Gauge_Pod_Booklet.pdf) | Full project documentation |
 
 ---
 
@@ -167,10 +193,10 @@ Both screens update every 500ms. Short press toggles between screens. Hold 2s to
 
 ## Troubleshooting
 
-See the full troubleshooting guide in `SRT4_Gauge_Pod_Documentation.docx`. Quick reference:
+See section 6 of the [booklet](SRT4_Gauge_Pod_Booklet.pdf) for the full troubleshooting guide.
 
 - **NO SIGNAL screen** — Check Nano power, USB disconnected, level converter wiring, GPIO25
-- **NO BUS screen** — Check key in RUN position, OBD2 Pin 2, transistor circuit, Nano Pin 2
+- **NO BUS screen** — Check that the key is in RUN. Verify the [receiver wiring](#j1850-transistor-circuit), especially the diode stripe at the base and Nano D2 at the collector.
 - **Wrong values** — Verify buf[] byte indices; ECT is buf[3] not buf[2] (buf[2] = engine running flag)
 - **Compilation error** — Ensure LVGL v8.3.x is installed, not v9
 

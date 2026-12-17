@@ -20,7 +20,11 @@ Important modules:
 
 External services or hardware:
 - Arduino Nano ATmega328P; ESP32 DevKit; GC9A01 240x240 SPI LCD.
-- 2N2222A inverted bus receiver, 1k base resistor, 10k collector pull-up; Nano D2 input.
+- Installed 2N2222A receiver inverts the bus signal. OBD2 pin 2 feeds the base through 1 kΩ. The Schottky clamp cathode (striped end) connects at the base after the resistor, and its anode connects to Nano GND. Diode part number unconfirmed.
+- Nano D2 connects directly to the collector with a 10 kΩ pull-up to Nano 5V. The emitter connects to OBD2 pin 4 (chassis ground).
+- Revised power wiring (PCI_Bridge_Wiring_5V.png): OBD2 pins 16 (+12 V) and 5 (signal ground) feed the buck converter. Regulated 5.0 V OUT+ feeds Nano 5V, YF08E VCCB and the collector pull-up. OUT− connects to common GND. Leave Nano VIN disconnected.
+- The owner confirmed the 5 V setting. The physical move from VIN to 5V has not been confirmed.
+- A 100 nF (0.1 µF) capacitor decouples the Nano 5V rail to GND.
 - TXS0108E/YF08E level converter; active-high GPIO5 button; GPIO22 PWM backlight.
 
 Communication protocols:
@@ -35,10 +39,10 @@ Build/test commands:
 
 Important constraints:
 - LVGL v8 required; LVGL calls on Core 1 only. Current PWM calls target ESP32 core 3.x APIs.
-- GPIO16 is TFT_DC, never serial RX. Actual unused TX constant is GPIO17; booklet says GPIO26. Old sketch wiring comment also incorrectly says Nano D9 -> GPIO16.
+- GPIO16 is TFT_DC. Serial RX uses GPIO25. The unused TX constant is GPIO17. The NO SIGNAL screen still incorrectly prompts for GPIO16.
 - PID B0 maps to buf[1]; ECT is buf[3], IAT buf[4]; trailing CRC is not sensor data.
 - Roadmap: fuel level, gear estimate, WiFi settings, engine load, more PIDs; several PID interpretations remain provisional.
-- README references absent SRT-4_J1850_PIDs.xlsx and SRT4_Gauge_Pod_Documentation.docx; actual booklet names listed above.
+- README references absent SRT-4_J1850_PIDs.xlsx.
 - CC BY-NC 4.0; attribution to Brandon Staley; noncommercial use.
 
-Last reviewed: 2026-09-21; README, PDF booklet, and targeted sketch settings/decoder sections.
+Receiver wiring reviewed 2026-12-16 against the owner's diagram and confirmation of the installed Schottky clamp and supply capacitor.
